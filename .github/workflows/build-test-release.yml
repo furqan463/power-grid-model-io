@@ -29,24 +29,24 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
 
       - name: Set PyPI version
-        uses: PowerGridModel/pgm-version-bump@74f9102bc2d73628702c4131b63a5f6bc8b12178 # v0.1.7
+        uses: PowerGridModel/pgm-version-bump@6e68939526c7d791515e0f4c61eed7b0ca9f3265 # v0.1.10
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build
         run: |
-          cat PYPI_VERSION
-          uv build --sdist --no-create-gitignore --out-dir wheelhouse .
+          cat VERSION
+          uv build --no-create-gitignore --out-dir wheelhouse .
 
       - name: Save version
         id: version
-        run: echo "version=$(cat PYPI_VERSION)" >> $GITHUB_OUTPUT
+        run: echo "version=$(cat VERSION)" >> $GITHUB_OUTPUT
 
       - name: Store built wheel file
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: power-grid-model-io
           path: wheelhouse/
@@ -56,7 +56,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.12", "3.13", "3.14"]
+        python: ["3.12", "3.13", "3.14", "3.15"]
       fail-fast: false
     runs-on: ${{ matrix.os }}
 
@@ -65,12 +65,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           python-version: ${{ matrix.python }}
 
       - name: Load built wheel file
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: power-grid-model-io
           path: wheelhouse/
@@ -81,15 +81,15 @@ jobs:
       - name: Install built wheel file
         run: uv pip install power-grid-model-io==${{ needs.build-python.outputs.version }} --find-links=wheelhouse
 
-      - name: Unit test and coverage
-        run: uv run --frozen --only-group test --no-editable pytest --verbose
+      - name: Unit test and coverage (standalone, no pandapower)
+        run: uv run --frozen --only-group test --no-editable pytest tests/unit --verbose
 
   validation-tests:
     needs: build-python
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.12", "3.13", "3.14"]
+        python: ["3.12", "3.13", "3.14", "3.15"]
       fail-fast: false
     runs-on: ${{ matrix.os }}
 
@@ -98,12 +98,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           python-version: ${{ matrix.python }}
 
       - name: Load built wheel file
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: power-grid-model-io
           path: wheelhouse/
@@ -114,5 +114,9 @@ jobs:
       - name: Install built wheel file
         run: uv pip install power-grid-model-io==${{ needs.build-python.outputs.version }} --find-links=wheelhouse
 
-      - name: Validation tests
-        run: uv run --frozen --only-group test --no-editable pytest tests/validation --no-cov --verbose
+      - name: Validation tests (no pandapower)
+        run: uv run --frozen --only-group test --no-editable pytest tests/validation -m "not pandapower" --no-cov --verbose
+
+      - name: Validation tests (with pandapower, pandas < 3)
+        if: matrix.python != '3.15'
+        run: uv run --frozen --only-group test-pandapower --no-editable pytest tests/validation -m pandapower --no-cov --verbose
